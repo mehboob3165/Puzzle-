@@ -1,9 +1,11 @@
 package com.bendaway.puzzle;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.telephony.TelephonyManager;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +16,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import com.google.ads.mediation.admob.AdMobAdapter;
 import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdRequest;
@@ -30,14 +33,22 @@ import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
 /** Game assets/index.html mein hai. Yeh class us ko dikhati hai aur AdMob chalati hai. */
 public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout bar;
     private AdView banner;
     private ConsentInformation consent;
-    private boolean pageLoaded, adsStarted, earned;
+    private boolean pageLoaded, adsStarted, earned, plainAds, loadingVideo;
+    // Ads ka haal: game ki Settings mein nazar aata hai, taake masla foran pata chale.
+    private volatile String sConsent = "waiting", sSdk = "not started", sBanner = "-", sVideo = "-";
+    private static final List<String> CONSENT_COUNTRIES = Arrays.asList("at", "be", "bg", "hr", "cy", "cz", "dk", "ee", "fi", "fr", "de", "gr", "hu", "ie", "it", "lv", "lt", "lu", "mt", "nl", "pl", "pt", "ro", "sk", "si", "es", "se", "is", "li", "no", "gb", "ch");
     private volatile RewardedAd rewarded;
+    private final Runnable retryVideo = this::loadRewarded;
     private volatile RewardedInterstitialAd bonus;
 
     @Override
@@ -88,19 +99,59 @@ public class MainActivity extends Activity {
     private void askConsent() {
         consent = UserMessagingPlatform.getConsentInformation(this);
         consent.requestConsentInfoUpdate(this, new ConsentRequestParameters.Builder().build(),
-                () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, error -> startAds()),
-                error -> startAds());
+                () -> {
+                    sConsent = "ok";
+                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, error -> {
+                        if (error != null) sConsent = "form " + error.getErrorCode() + " " + error.getMessage();
+                        startAds();
+                    });
+                },
+                error -> {
+                    sConsent = "error " + error.getErrorCode() + " " + error.getMessage();
+                    startAds();
+                });
         startAds();
+        // Jawab hi na aaye to intezar mein atke na rahein.
+        web.postDelayed(() -> {
+            if ("waiting".equals(sConsent)) sConsent = "no answer";
+            startAds();
+        }, 8000);
+    }
+
+    /** Jahan ijazat ka form qanoonan zaroori hai. Mulk pata na ho to zaroori samjho. */
+    private boolean consentCountry() {
+        String c = "";
+        TelephonyManager t = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+        if (t != null && t.getNetworkCountryIso() != null) c = t.getNetworkCountryIso();
+        if (c.isEmpty()) c = Locale.getDefault().getCountry();
+        return c.isEmpty() || CONSENT_COUNTRIES.contains(c.toLowerCase(Locale.ROOT));
     }
 
     private void startAds() {
-        if (adsStarted || !consent.canRequestAds()) return;
+        if (adsStarted || isDestroyed()) return;
+        if (!consent.canRequestAds()) {
+            // Ijazat ki jaanch fail ho aur form zaroori na ho, to saade (bina zaati) ads chalao.
+            if ("waiting".equals(sConsent) || "ok".equals(sConsent) || consentCountry()) return;
+            plainAds = true;
+        }
         adsStarted = true;
+        sSdk = "starting";
         new Thread(() -> MobileAds.initialize(this, status -> runOnUiThread(() -> {
+            sSdk = "ready " + MobileAds.getVersion();
             loadBanner();
             loadRewarded();
             loadBonus();
         }))).start();
+    }
+
+    private AdRequest request() {
+        AdRequest.Builder b = new AdRequest.Builder();
+        if (plainAds) {
+            Bundle extras = new Bundle();
+            extras.putString("npa", "1");
+            b.addNetworkExtrasBundle(AdMobAdapter.class, extras);
+        }
+        return b.build();
     }
 
     private void loadBanner() {
@@ -112,31 +163,49 @@ public class MainActivity extends Activity {
         banner.setAdListener(new AdListener() {
             @Override
             public void onAdLoaded() {
+                sBanner = "ok";
                 bar.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onAdFailedToLoad(LoadAdError error) {
+                sBanner = "error " + error.getCode() + " " + error.getMessage();
+                if (bar.getVisibility() != View.VISIBLE) web.postDelayed(() -> {
+                    if (!isDestroyed()) banner.loadAd(request());
+                }, 60000);
             }
         });
         bar.addView(banner, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        banner.loadAd(new AdRequest.Builder().build());
+        sBanner = "loading";
+        banner.loadAd(request());
     }
 
     private void loadRewarded() {
-        RewardedAd.load(this, BuildConfig.AD_REWARDED, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+        if (loadingVideo || rewarded != null || isDestroyed()) return;
+        loadingVideo = true;
+        sVideo = "loading";
+        RewardedAd.load(this, BuildConfig.AD_REWARDED, request(), new RewardedAdLoadCallback() {
             @Override
             public void onAdLoaded(RewardedAd ad) {
+                loadingVideo = false;
+                sVideo = "ok";
                 rewarded = ad;
             }
 
             @Override
             public void onAdFailedToLoad(LoadAdError error) {
+                loadingVideo = false;
+                sVideo = "error " + error.getCode() + " " + error.getMessage();
                 rewarded = null;
-                web.postDelayed(MainActivity.this::loadRewarded, 60000);
+                web.removeCallbacks(retryVideo);
+                web.postDelayed(retryVideo, 60000);
             }
         });
     }
 
     private void loadBonus() {
         if (BuildConfig.AD_BONUS.isEmpty()) return;
-        RewardedInterstitialAd.load(this, BuildConfig.AD_BONUS, new AdRequest.Builder().build(), new RewardedInterstitialAdLoadCallback() {
+        RewardedInterstitialAd.load(this, BuildConfig.AD_BONUS, request(), new RewardedInterstitialAdLoadCallback() {
             @Override
             public void onAdLoaded(RewardedInterstitialAd ad) {
                 bonus = ad;
@@ -175,6 +244,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean ready(String kind) {
             return "bonus".equals(kind) ? bonus != null : rewarded != null;
+        }
+
+        /** Player ne video maanga lekin tayyar nahi: agle minute ka intezar na karo, abhi mangwao. */
+        @JavascriptInterface
+        public void load() {
+            runOnUiThread(() -> {
+                if (adsStarted && sSdk.startsWith("ready")) loadRewarded();
+                else startAds();
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isTest() {
+            return BuildConfig.DEBUG;
+        }
+
+        @JavascriptInterface
+        public String status() {
+            return "v" + BuildConfig.VERSION_NAME + (BuildConfig.DEBUG ? " TEST ads" : " real ads") + "\nConsent: " + sConsent + (plainAds ? ", plain ads" : "")
+                    + "\nAdMob: " + sSdk + "\nBanner: " + sBanner + "\nVideo: " + sVideo;
         }
 
         @JavascriptInterface

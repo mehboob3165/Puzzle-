@@ -7,13 +7,14 @@ android {
         applicationId "com.bendaway.puzzle"
         minSdk 24
         targetSdk 36
-        versionCode 3
-        versionName "1.2"
+        versionCode 4
+        versionName "1.3"
     }
-    buildFeatures { buildConfig true }
+    buildFeatures { buildConfig true; resValues true }
     buildTypes {
         // Google ke test ads. Apne phone par hamesha yehi chalayein.
         debug {
+            resValue "string", "app_name", "Bendaway TEST"
             signingConfig null // chaabi yahan nahi rakhi, APK baad mein sign hoti hai
             buildConfigField "String", "AD_BANNER", '"ca-app-pub-3940256099942544/9214589741"'
             buildConfigField "String", "AD_REWARDED", '"ca-app-pub-3940256099942544/5224354917"'
@@ -21,6 +22,7 @@ android {
         }
         // Asli ads. Yeh Play Store ke liye hai.
         release {
+            resValue "string", "app_name", "Bendaway"
             signingConfig null // chaabi yahan nahi rakhi, APK baad mein sign hoti hai
             buildConfigField "String", "AD_BANNER", '"ca-app-pub-4345219275040938/2938774350"'
             buildConfigField "String", "AD_REWARDED", '"ca-app-pub-4345219275040938/7121561948"'

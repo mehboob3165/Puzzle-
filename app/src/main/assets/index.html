@@ -59,7 +59,7 @@ b,strong{font-weight:700}.row b,.tl b{display:block;font-size:17px;line-height:1
 #ov{position:fixed;inset:0;background:#0d2436a8;display:grid;place-items:center;overflow-y:auto;padding:calc(var(--st) + 16px) 16px calc(var(--sb) + 16px)}
 #card{background:#fff;border-radius:30px;width:min(100%,430px);padding:22px 20px 24px;display:grid;gap:14px;animation:pop .2s}
 #card .bar h2{flex:1;font-size:29px}#card .rd{background:var(--soft);box-shadow:none;width:46px;height:46px}#card p{color:var(--mut)}
-#card .pill{width:100%;padding:0 12px;font-size:18px}#card #sm{color:#a02f13;font-weight:700}#sm:empty{display:none}.sec{background:var(--soft);border-radius:20px;min-height:54px;padding:6px 16px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700;width:100%}
+#card .pill{width:100%;padding:0 12px;font-size:18px}#card #sm{color:#a02f13;font-weight:700}#sm:empty{display:none}#sm,#ai,#msg{white-space:pre-line;overflow-wrap:anywhere}#card #ai{font-size:14px}.sec{background:var(--soft);border-radius:20px;min-height:54px;padding:6px 16px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700;width:100%}
 .days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .days div{background:var(--soft);border-radius:18px;padding:10px 2px;display:grid;justify-items:center;gap:3px;font-size:14px;line-height:1.2}.days div:last-child{grid-column:span 2}
 .days b{font-size:18px}.days .d{opacity:.5}.days .n{background:var(--key);color:#fff}.days .n svg{stroke:#fff}
@@ -308,7 +308,11 @@ function demo(){let n=5;$('dn').textContent=n;$('dx').hidden=true;$('demo').hidd
 function endDemo(ok){clearInterval(dt);$('demo').hidden=true;window.onAd(ok)}
 $('dx').onclick=()=>endDemo(true);
 const NOVID='No video is ready yet. Try again in a minute.';
-function video(f,no){if(!adOk('reward')){no(NOVID);return}showAd('reward',ok=>ok?f():no('Video closed early, so no reward.'))}
+const adInfo=()=>{try{return AD?AD.status():''}catch{return''}},where=()=>[$('ov').hidden,kind,V?V.n+'-'+V.date:''].join();let vw=0;
+/* video tayyar na ho to 12 second tak khud mangwa kar chala do */
+function video(f,no){const go=()=>showAd('reward',ok=>ok?f():no('Video closed early, so no reward.'));if(adOk('reward'))return go();if(vw)return;
+  const at=where();let n=0;no('Loading video…');try{AD.load()}catch{}
+  vw=setInterval(()=>{const here=where()===at;if(here&&!adOk('reward')&&++n<24)return;clearInterval(vw);vw=0;if(!here)return;if(adOk('reward'))return go();let t=false;try{t=AD.isTest()}catch{}no(NOVID+(t?'\n'+adInfo():''))},500)}
 window.onAd=ok=>{const f=adCb;adCb=null;music();f?.(!!ok)};
 
 /* ---------- sound ---------- */
@@ -455,7 +459,7 @@ shop(){return head('Shop')+`<span class="pr">${CO}${S.coins}</span>`+(VID?`<butt
   
   `<b>Arrow colours</b><div class="cols">${COL.map(([n,c],i)=>`<button class="${S.col===i?'on':''}" data-a="col" data-k="${i}"><svg viewBox="0 0 52 24" aria-hidden="true"><path d="M4 19V9H36" fill="none" stroke="${c[0]}" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 3.500L47 9L36 14.500Z" fill="${c[c.length>1?1:0]}" stroke="${c[c.length>1?1:0]}" stroke-width="2" stroke-linejoin="round"/></svg>${n}<b>${S.col===i?'In use':S.own.includes(i)?'Use':(i===5?200:100)+' coins'}</b></button>`).join('')}</div>`},
 album(){return head('Gallery')+`<p>Every level you win uncovers a picture.</p><div class="alb">${Array.from({length:36},(_,i)=>i<S.lvl-1?`<div><canvas width="200" height="240" data-p="${i}" role="img" aria-label="${PICS[i%NP][0]}"></canvas>${PICS[i%NP][0]}</div>`:`<div><i aria-hidden="true">${ic('pics')}</i>Level ${i+1}</div>`).join('')}</div>`},
-set(){return head('Settings')+`<button class="tg" data-a="sfx" data-v="${S.sfx?'On':'Off'}">Sounds</button><button class="tg" data-a="mus" data-v="${S.mus?'On':'Off'}">Music</button><p>How to play: tap an arrow. If nothing sits in a straight line ahead of its tip, it slides out. If something blocks it, you lose a heart. Clear them all to uncover the picture.</p>`+(AD?'<button class="sec" data-a="privacy">Ad privacy choices</button>':'')},
+set(){return head('Settings')+`<button class="tg" data-a="sfx" data-v="${S.sfx?'On':'Off'}">Sounds</button><button class="tg" data-a="mus" data-v="${S.mus?'On':'Off'}">Music</button><p>How to play: tap an arrow. If nothing sits in a straight line ahead of its tip, it slides out. If something blocks it, you lose a heart. Clear them all to uncover the picture.</p>`+(AD?'<button class="sec" data-a="privacy">Ad privacy choices</button><p id="ai"></p>':'')},
 coins(){return head('Free coins')+`<div class="big"><span class="pr">${CO}${S.coins}</span></div><p>Watch a video and get 30 coins, as often as you like.</p><button class="pill" data-a="adcoin">${ic('play')}Watch, +30 coins</button><button class="sec" data-a="shop">${ic('bag')}Open the shop</button><p id="sm" role="status"></p>`},
 heart(){return head('Need help?')+`<p>You have ${V.hp} of 3 hearts.</p>`+(VID?`<button class="pill" data-a="adheart">${ic('play')}Video: fill all hearts</button><button class="sec" data-a="adwin">${ic('play')}Video: finish level</button>`:'')+`<button class="${VID?'sec':'pill'}" data-a="more">${CO.replace('<svg','<svg width="26" height="26"')}1 heart for 40 coins</button><p id="sm" role="status"></p>`},
 lose(){return head('Out of hearts',0)+`<p>${left()} arrow${left()>1?'s':''} to go. Starting again is always free.</p>`+(VID?`<button class="pill" data-a="adwin">${ic('play')}Video: finish level</button><button class="sec" data-a="adheart">${ic('play')}Video: 3 more hearts</button>`:'')+`<button class="${VID?'sec':'pill'}" data-a="again">${VID?ic('re'):''}Start again</button>`+(S.undo?`<button class="sec" data-a="undo">${ic('undo')}Undo last tap (${S.undo})</button>`:S.coins>=40?`<button class="sec" data-a="more">${CO.replace('<svg','<svg width="26" height="26"')}1 heart for 40 coins</button>`:'')+'<button class="sec" data-a="menu">Home</button><p id="sm" role="status"></p>'},
@@ -463,6 +467,7 @@ bonus(){return head('Bonus coins',0)+`<p>A short video gives you 25 coins. It st
 function dlg(k,keepFocus){
   clearInterval(bt);if($('ov').hidden)from=document.activeElement;kind=k;$('card').innerHTML=DL[k]();$('card').style.animation=keepFocus?'none':'';$('ov').hidden=false;$('home').inert=$('game').inert=true;
   for(const c of $('card').querySelectorAll('canvas')){const q=c.getContext('2d');q.scale(2,2);pic(q,+c.dataset.p,120)}
+  if($('ai'))$('ai').textContent=adInfo();
   if(k==='bonus'){let n=5;bt=setInterval(()=>{if(--n>0){$('cd').textContent=n;return}clearInterval(bt);showAd('bonus',ok=>{if(ok){S.coins+=25;snd('coin');save()}shut();open(V.n+1)})},1000)}
   if(!keepFocus){$('ov').scrollTop=0;snd('tap');($('card').querySelector('.pill')||$('card').querySelector('button')).focus({preventScroll:true})}nav()}
 function shut(){clearInterval(bt);$('ov').hidden=true;$('home').inert=$('game').inert=false;hud();if(V)paint();else home();try{from?.focus({preventScroll:true})}catch{}nav()}
