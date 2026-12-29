@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bendaway</string>
+    <color name="bg">#0A8D80</color>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#1F6F57</item>
+        <item name="android:windowBackground">#8FC4E8</item>
+    </style>
+</resources>

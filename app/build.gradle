@@ -1,0 +1,37 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "com.bendaway.puzzle"
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.bendaway.puzzle"
+        minSdk 24
+        targetSdk 36
+        versionCode 3
+        versionName "1.2"
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        // Google ke test ads. Apne phone par hamesha yehi chalayein.
+        debug {
+            signingConfig null // chaabi yahan nahi rakhi, APK baad mein sign hoti hai
+            buildConfigField "String", "AD_BANNER", '"ca-app-pub-3940256099942544/9214589741"'
+            buildConfigField "String", "AD_REWARDED", '"ca-app-pub-3940256099942544/5224354917"'
+            buildConfigField "String", "AD_BONUS", '"ca-app-pub-3940256099942544/5354046379"'
+        }
+        // Asli ads. Yeh Play Store ke liye hai.
+        release {
+            signingConfig null // chaabi yahan nahi rakhi, APK baad mein sign hoti hai
+            buildConfigField "String", "AD_BANNER", '"ca-app-pub-4345219275040938/2938774350"'
+            buildConfigField "String", "AD_REWARDED", '"ca-app-pub-4345219275040938/7121561948"'
+            // Is account mein rewarded interstitial ki ID abhi nahi hai, khaali = band
+            buildConfigField "String", "AD_BONUS", '""'
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation "com.google.android.gms:play-services-ads:25.5.0"
+    implementation "com.google.android.ump:user-messaging-platform:4.0.0"
+}

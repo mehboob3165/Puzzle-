@@ -1,0 +1,40 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleDebug assembleRelease bundleRelease 2>&1 | tee build.log
+      # Nateeja "build" branch mein jata hai: APK files, ya error ki tafseel
+      - name: Save result
+        if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          [ -f build.log ] && cp build.log out/
+          [ -d app/build/outputs ] && find app/build/outputs -name '*.apk' -exec cp {} out/ \; && find app/build/outputs -name '*.aab' -exec cp {} out/ \;
+          echo "$GITHUB_SHA ${{ job.status }}" > out/status.txt
+          cd out
+          git init -q -b build
+          git add .
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build result"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build
