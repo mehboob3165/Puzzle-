@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [main]
+    branches: [main, new-style-1000-levels]
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,19 +22,20 @@ jobs:
         run: |
           set -o pipefail
           gradle --no-daemon --stacktrace assembleDebug assembleRelease bundleRelease 2>&1 | tee build.log
-      # Nateeja "build" branch mein jata hai: APK files, ya error ki tafseel
+      # Nateeja main se "build" aur doosri branch se "build-<naam>" mein jata hai: APK files, ya error ki tafseel
       - name: Save result
         if: always()
         shell: bash
         env:
           TOKEN: ${{ github.token }}
+          OUT: ${{ github.ref_name == 'main' && 'build' || format('build-{0}', github.ref_name) }}
         run: |
           mkdir -p out
           [ -f build.log ] && cp build.log out/
           [ -d app/build/outputs ] && find app/build/outputs -name '*.apk' -exec cp {} out/ \; && find app/build/outputs -name '*.aab' -exec cp {} out/ \;
           echo "$GITHUB_SHA ${{ job.status }}" > out/status.txt
           cd out
-          git init -q -b build
+          git init -q -b "$OUT"
           git add .
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build result"
-          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$OUT"

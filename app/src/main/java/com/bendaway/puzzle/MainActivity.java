@@ -39,6 +39,8 @@ import java.util.Locale;
 
 /** Game assets/index.html mein hai. Yeh class us ko dikhati hai aur AdMob chalati hai. */
 public class MainActivity extends Activity {
+    private static final int DARK = Color.rgb(0x15, 0x0b, 0x2c);
+    private LinearLayout root;
     private WebView web;
     private FrameLayout bar;
     private AdView banner;
@@ -54,16 +56,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(0x1f, 0x6f, 0x57));
+        root.setBackgroundColor(DARK);
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setTextZoom(100);
-        web.setBackgroundColor(Color.rgb(0x8f, 0xc4, 0xe8));
+        web.setBackgroundColor(DARK);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new Ads(), "AndroidAds");
         root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -73,7 +75,7 @@ public class MainActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Manzar status bar ke neeche tak jata hai, buttons us se neeche rehte hain.
-        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         root.setOnApplyWindowInsetsListener((v, in) -> {
             int top, bottom;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -252,6 +254,16 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (adsStarted && sSdk.startsWith("ready")) loadRewarded();
                 else startAds();
+            });
+        }
+
+        /** Neeche ki patti (banner aur system buttons) duniya ke rang mein. */
+        @JavascriptInterface
+        public void bars(String color) {
+            runOnUiThread(() -> {
+                int c = Color.parseColor(color);
+                root.setBackgroundColor(c);
+                if (Build.VERSION.SDK_INT < 35) getWindow().setNavigationBarColor(c);
             });
         }
 
